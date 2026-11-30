@@ -11,7 +11,7 @@ import java.util.Map;
 public class PricesProvider_Default implements PricesProvider {
 
     @SuppressWarnings("MismatchedQueryAndUpdateOfCollection")
-    public static Map<String, Double> prices = new HashMap<>();
+    public static volatile Map<String, Double> prices = new HashMap<>();
 
     public PricesProvider_Default(){
         WildToolsPlugin.log(" - Couldn't find any prices providers, using default one.");

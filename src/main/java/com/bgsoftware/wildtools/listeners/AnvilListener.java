@@ -14,15 +14,15 @@ import org.bukkit.inventory.AnvilInventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class AnvilListener implements Listener {
 
-    private final Map<AnvilInventory, String> renameTexts = new HashMap<>();
-    private final Set<AnvilInventory> recentPrepares = new HashSet<>();
+    // Anvil events of different players come from different region threads.
+    private final Map<AnvilInventory, String> renameTexts = new ConcurrentHashMap<>();
+    private final Set<AnvilInventory> recentPrepares = ConcurrentHashMap.newKeySet();
     private final WildToolsPlugin plugin;
 
     public AnvilListener(WildToolsPlugin plugin){

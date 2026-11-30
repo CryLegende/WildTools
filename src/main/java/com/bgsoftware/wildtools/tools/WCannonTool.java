@@ -17,15 +17,15 @@ import com.bgsoftware.wildtools.Locale;
 import com.bgsoftware.wildtools.api.objects.ToolMode;
 import com.bgsoftware.wildtools.api.objects.tools.CannonTool;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 public class WCannonTool extends WTool implements CannonTool {
 
-    private static final Map<UUID, WSelection> selections = new HashMap<>();
+    private static final Map<UUID, WSelection> selections = new ConcurrentHashMap<>();
 
     private final int tntAmount;
 

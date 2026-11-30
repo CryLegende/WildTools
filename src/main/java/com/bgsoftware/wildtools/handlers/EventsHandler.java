@@ -12,12 +12,13 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.plugin.RegisteredListener;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,11 +29,12 @@ public class EventsHandler {
             "BentoBox", "FabledSkyBlock", "Factions", "FactionsX", "GriefPrevention", "IslandWorld", "Lands",
             "PlotSquared", "Residence", "SuperiorSkyblock2", "Villages", "WorldGuard");
 
-    private final List<RegisteredListener> claimingPluginsBreakMethods = new LinkedList<>();
-    private final List<RegisteredListener> claimingPluginsPlaceMethods = new LinkedList<>();
-    private final List<RegisteredListener> claimingPluginsInteractMethods = new LinkedList<>();
-    private final List<RegisteredListener> globalNotifiedPluginsBreakMethods = new LinkedList<>();
-    private final Map<Tool, List<RegisteredListener>> notifiedPluginsBreakMethodsTools = new HashMap<>();
+    // Called by tools on every region thread and rebuilt by reloads (async): each list is replaced whole.
+    private volatile List<RegisteredListener> claimingPluginsBreakMethods = Collections.emptyList();
+    private volatile List<RegisteredListener> claimingPluginsPlaceMethods = Collections.emptyList();
+    private volatile List<RegisteredListener> claimingPluginsInteractMethods = Collections.emptyList();
+    private volatile List<RegisteredListener> globalNotifiedPluginsBreakMethods = Collections.emptyList();
+    private volatile Map<Tool, List<RegisteredListener>> notifiedPluginsBreakMethodsTools = Collections.emptyMap();
 
     private static final WildToolsPlugin plugin = WildToolsPlugin.getPlugin();
 
@@ -63,12 +65,12 @@ public class EventsHandler {
         callMethods(claimingPluginsInteractMethods, playerInteractEvent);
     }
 
-    private static void setEventExecutors(HandlerList handlerList, EventPriority maxPriority,
-                                          Collection<String> whitelistedPlugins,
-                                          List<RegisteredListener> cachedEventExecutors) {
-        cachedEventExecutors.clear();
-        collectEventExecutors(handlerList, maxPriority, whitelistedPlugins, cachedEventExecutors);
-        cachedEventExecutors.sort(COMPARATOR);
+    private static List<RegisteredListener> getEventExecutors(HandlerList handlerList, EventPriority maxPriority,
+                                                              Collection<String> whitelistedPlugins) {
+        List<RegisteredListener> eventExecutors = new ArrayList<>();
+        collectEventExecutors(handlerList, maxPriority, whitelistedPlugins, eventExecutors);
+        eventExecutors.sort(COMPARATOR);
+        return Collections.unmodifiableList(eventExecutors);
     }
 
     private static void collectEventExecutors(HandlerList handlerList, EventPriority maxPriority,
@@ -88,35 +90,35 @@ public class EventsHandler {
         // We want to initialize some well-known plugins for claims.
         claimingPlugins.addAll(PRE_DEFINED_CLAIMING_PLUGINS);
 
-        setEventExecutors(BlockBreakEvent.getHandlerList(), EventPriority.NORMAL, claimingPlugins, claimingPluginsBreakMethods);
-        setEventExecutors(BlockPlaceEvent.getHandlerList(), EventPriority.NORMAL, claimingPlugins, claimingPluginsPlaceMethods);
-        setEventExecutors(PlayerInteractEvent.getHandlerList(), EventPriority.NORMAL, claimingPlugins, claimingPluginsInteractMethods);
+        claimingPluginsBreakMethods = getEventExecutors(BlockBreakEvent.getHandlerList(), EventPriority.NORMAL, claimingPlugins);
+        claimingPluginsPlaceMethods = getEventExecutors(BlockPlaceEvent.getHandlerList(), EventPriority.NORMAL, claimingPlugins);
+        claimingPluginsInteractMethods = getEventExecutors(PlayerInteractEvent.getHandlerList(), EventPriority.NORMAL, claimingPlugins);
     }
 
     public void loadNotifiedPlugins(List<String> otherPlugins) {
-        loadNotifiedPluginListeners0(otherPlugins, globalNotifiedPluginsBreakMethods);
+        globalNotifiedPluginsBreakMethods = getNotifiedPluginListeners(otherPlugins);
         loadNotifiedForTools();
     }
 
     public void loadNotifiedForTools() {
+        Map<Tool, List<RegisteredListener>> notifiedPluginsBreakMethodsTools = new HashMap<>();
         plugin.getToolsManager().getTools().stream()
                 .filter(tool -> !tool.getNotifiedPlugins().isEmpty())
                 .forEach(tool -> {
-                    List<RegisteredListener> notifiedPlugins = notifiedPluginsBreakMethodsTools
-                            .computeIfAbsent(tool, t -> new LinkedList<>());
-                    loadNotifiedPluginListeners0(tool.getNotifiedPlugins(), notifiedPlugins);
-                    if (notifiedPlugins.isEmpty())
-                        notifiedPluginsBreakMethodsTools.remove(tool);
+                    List<RegisteredListener> notifiedPlugins = getNotifiedPluginListeners(tool.getNotifiedPlugins());
+                    if (!notifiedPlugins.isEmpty())
+                        notifiedPluginsBreakMethodsTools.put(tool, notifiedPlugins);
                 });
+        this.notifiedPluginsBreakMethodsTools = notifiedPluginsBreakMethodsTools;
     }
 
-    private void loadNotifiedPluginListeners0(Collection<String> notifiedPlugins, List<RegisteredListener> cachedListenerMethods) {
+    private static List<RegisteredListener> getNotifiedPluginListeners(Collection<String> notifiedPlugins) {
         Set<RegisteredListener> cachedListenerMethodsSet = new LinkedHashSet<>();
         collectEventExecutors(BlockBreakEvent.getHandlerList(), EventPriority.MONITOR, notifiedPlugins, cachedListenerMethodsSet);
 
-        cachedListenerMethods.clear();
-        cachedListenerMethods.addAll(cachedListenerMethodsSet);
+        List<RegisteredListener> cachedListenerMethods = new ArrayList<>(cachedListenerMethodsSet);
         cachedListenerMethods.sort(COMPARATOR);
+        return Collections.unmodifiableList(cachedListenerMethods);
     }
 
     private static void callMethods(List<RegisteredListener> registeredListeners, Event event) {

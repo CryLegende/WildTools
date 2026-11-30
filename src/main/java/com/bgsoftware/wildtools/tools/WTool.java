@@ -20,13 +20,13 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @SuppressWarnings("all")
@@ -40,7 +40,8 @@ public abstract class WTool implements Tool {
 
     protected static WildToolsPlugin plugin = WildToolsPlugin.getPlugin();
 
-    private final Map<UUID, Long> lastUses = new HashMap<>();
+    // Written by the sale of a player while other players use the same tool on other region threads.
+    private final Map<UUID, Long> lastUses = new ConcurrentHashMap<>();
     private final Set<String> blacklistedMaterials = new LinkedHashSet<>();
     private final Set<String> whitelistedMaterials = new LinkedHashSet<>();
     private final Set<String> blacklistedDrops = new LinkedHashSet<>();

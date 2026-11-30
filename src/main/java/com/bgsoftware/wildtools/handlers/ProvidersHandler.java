@@ -22,7 +22,6 @@ import com.bgsoftware.wildtools.hooks.StackedItemProvider_Default;
 import com.bgsoftware.wildtools.hooks.listener.IToolBlockListener;
 import com.bgsoftware.wildtools.scheduler.Scheduler;
 import com.bgsoftware.wildtools.utils.math.Vector3;
-import com.google.common.collect.Lists;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -39,6 +38,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class ProvidersHandler implements ProvidersManager {
 
@@ -48,18 +48,20 @@ public class ProvidersHandler implements ProvidersManager {
 
     private final WildToolsPlugin plugin;
 
-    private final List<DropsProvider> dropsProviders = Lists.newArrayList();
-    private final List<ContainerProvider> containerProviders = Lists.newArrayList();
+    // Read on every region thread, filled at startup, by reloads (async) and by other plugins (SHCoffres adds its
+    // chests here): lists that can be read while they change.
+    private final List<DropsProvider> dropsProviders = new CopyOnWriteArrayList<>();
+    private final List<ContainerProvider> containerProviders = new CopyOnWriteArrayList<>();
     private final ExtendedContainerProvider defaultContainer;
-    private final List<ClaimsProvider> claimsProviders = Lists.newArrayList();
-    private PricesProvider pricesProvider;
-    private FactionsProvider factionsProvider;
-    private StackedItemProvider stackedItemProvider;
-    private EconomyProvider economyProvider;
+    private final List<ClaimsProvider> claimsProviders = new CopyOnWriteArrayList<>();
+    private volatile PricesProvider pricesProvider;
+    private volatile FactionsProvider factionsProvider;
+    private volatile StackedItemProvider stackedItemProvider;
+    private volatile EconomyProvider economyProvider;
 
     private boolean checkPickupEventStatus = true;
 
-    private final List<IToolBlockListener> toolBlockListeners = Lists.newArrayList();
+    private final List<IToolBlockListener> toolBlockListeners = new CopyOnWriteArrayList<>();
 
     public ProvidersHandler(WildToolsPlugin plugin) {
         this.plugin = plugin;
@@ -280,48 +282,54 @@ public class ProvidersHandler implements ProvidersManager {
         this.factionsProvider = factionsProvider.orElse(new FactionsProvider_Default());
     }
 
+    /** A built-in provider loaded again by a reload replaces its previous instance (it used to be added twice). */
+    private static <T> void replaceBuiltIn(List<T> providers, T provider) {
+        providers.removeIf(registered -> registered.getClass() == provider.getClass());
+        providers.add(provider);
+    }
+
     private void loadDropsProviders() {
         if (Bukkit.getPluginManager().isPluginEnabled("ChunkHoppers") && containsClass("dev.warse.chunkhoppers.ChunkHoppers")) {
             Optional<DropsProvider> dropsProvider = createInstance("DropsProvider_ChunkHoppers");
-            dropsProvider.ifPresent(this::addDropsProvider);
+            dropsProvider.ifPresent(provider -> replaceBuiltIn(dropsProviders, provider));
         }
         if (Bukkit.getPluginManager().isPluginEnabled("mcMMO")) {
             Plugin mcMMO = Bukkit.getPluginManager().getPlugin("mcMMO");
             if (mcMMO.getDescription().getVersion().startsWith("1")) {
                 Optional<DropsProvider> dropsProvider = createInstance("DropsProvider_mcMMO1");
-                dropsProvider.ifPresent(this::addDropsProvider);
+                dropsProvider.ifPresent(provider -> replaceBuiltIn(dropsProviders, provider));
             } else {
                 Optional<DropsProvider> dropsProvider = createInstance("DropsProvider_mcMMO2");
-                dropsProvider.ifPresent(this::addDropsProvider);
+                dropsProvider.ifPresent(provider -> replaceBuiltIn(dropsProviders, provider));
             }
         }
 
         // Spawners related drops
         if (Bukkit.getPluginManager().isPluginEnabled("WildStacker")) {
             Optional<DropsProvider> dropsProvider = createInstance("DropsProvider_WildStacker");
-            dropsProvider.ifPresent(this::addDropsProvider);
+            dropsProvider.ifPresent(provider -> replaceBuiltIn(dropsProviders, provider));
         } else if (Bukkit.getPluginManager().isPluginEnabled("SilkSpawners")) {
             Plugin silkSpawners = Bukkit.getPluginManager().getPlugin("SilkSpawners");
             if (silkSpawners.getDescription().getVersion().startsWith("5")) {
                 Optional<DropsProvider> dropsProvider = createInstance("DropsProvider_SilkSpawners_Timbru5");
-                dropsProvider.ifPresent(this::addDropsProvider);
+                dropsProvider.ifPresent(provider -> replaceBuiltIn(dropsProviders, provider));
             } else if (silkSpawners.getDescription().getVersion().startsWith("6") ||
                     silkSpawners.getDescription().getVersion().startsWith("7") ||
                     silkSpawners.getDescription().getVersion().startsWith("8")) {
                 Optional<DropsProvider> dropsProvider = createInstance("DropsProvider_SilkSpawners_Timbru6");
-                dropsProvider.ifPresent(this::addDropsProvider);
+                dropsProvider.ifPresent(provider -> replaceBuiltIn(dropsProviders, provider));
             }
         } else if (Bukkit.getPluginManager().isPluginEnabled("SilkSpawners_v2")) {
             Optional<DropsProvider> dropsProvider = createInstance("DropsProvider_SilkSpawners_CandC2");
-            dropsProvider.ifPresent(this::addDropsProvider);
+            dropsProvider.ifPresent(provider -> replaceBuiltIn(dropsProviders, provider));
         } else if (Bukkit.getPluginManager().isPluginEnabled("MergedSpawner")) {
             Optional<DropsProvider> dropsProvider = createInstance("DropsProvider_MergedSpawner");
-            dropsProvider.ifPresent(this::addDropsProvider);
+            dropsProvider.ifPresent(provider -> replaceBuiltIn(dropsProviders, provider));
         } else if (Bukkit.getPluginManager().isPluginEnabled("RoseStacker")) {
             Optional<DropsProvider> dropsProvider = createInstance("DropsProvider_RoseStacker");
-            dropsProvider.ifPresent(this::addDropsProvider);
+            dropsProvider.ifPresent(provider -> replaceBuiltIn(dropsProviders, provider));
         } else {
-            addDropsProvider(new DropsProviders_Default());
+            replaceBuiltIn(dropsProviders, new DropsProviders_Default());
         }
 
     }
@@ -329,11 +337,11 @@ public class ProvidersHandler implements ProvidersManager {
     private void loadContainerProviders() {
         if (Bukkit.getPluginManager().isPluginEnabled("ChunkCollectors")) {
             Optional<ContainerProvider> containerProvider = createInstance("ContainerProvider_ChunkCollectors");
-            containerProvider.ifPresent(this::addContainerProvider);
+            containerProvider.ifPresent(provider -> replaceBuiltIn(containerProviders, provider));
         }
         if (Bukkit.getPluginManager().isPluginEnabled("WildChests")) {
             Optional<ContainerProvider> containerProvider = createInstance("ContainerProvider_WildChests");
-            containerProvider.ifPresent(this::addContainerProvider);
+            containerProvider.ifPresent(provider -> replaceBuiltIn(containerProviders, provider));
         }
     }
 
@@ -342,38 +350,38 @@ public class ProvidersHandler implements ProvidersManager {
             Plugin factions = Bukkit.getPluginManager().getPlugin("Factions");
             if (factions.getDescription().getAuthors().contains("drtshock")) {
                 Optional<ClaimsProvider> claimsProvider = createInstance("ClaimsProvider_FactionsUUID");
-                claimsProvider.ifPresent(this::addClaimsProvider);
+                claimsProvider.ifPresent(provider -> replaceBuiltIn(claimsProviders, provider));
             } else {
                 String website = factions.getDescription().getWebsite();
                 if (website != null && website.contains("massivecraft")) {
                     Optional<ClaimsProvider> claimsProvider = createInstance("ClaimsProvider_MassiveFactions");
-                    claimsProvider.ifPresent(this::addClaimsProvider);
+                    claimsProvider.ifPresent(provider -> replaceBuiltIn(claimsProviders, provider));
                 }
             }
         }
         if (Bukkit.getPluginManager().isPluginEnabled("FactionsX")) {
             Optional<ClaimsProvider> claimsProvider = createInstance("ClaimsProvider_FactionsX");
-            claimsProvider.ifPresent(this::addClaimsProvider);
+            claimsProvider.ifPresent(provider -> replaceBuiltIn(claimsProviders, provider));
         }
         if (Bukkit.getPluginManager().isPluginEnabled("GriefPrevention")) {
             Optional<ClaimsProvider> claimsProvider = createInstance("ClaimsProvider_GriefPrevention");
-            claimsProvider.ifPresent(this::addClaimsProvider);
+            claimsProvider.ifPresent(provider -> replaceBuiltIn(claimsProviders, provider));
         }
         if (Bukkit.getPluginManager().isPluginEnabled("Lands")) {
             Optional<ClaimsProvider> claimsProvider = createInstance("ClaimsProvider_Lands");
-            claimsProvider.ifPresent(this::addClaimsProvider);
+            claimsProvider.ifPresent(provider -> replaceBuiltIn(claimsProviders, provider));
         }
         if (Bukkit.getPluginManager().isPluginEnabled("Residence")) {
             Optional<ClaimsProvider> claimsProvider = createInstance("ClaimsProvider_Residence");
-            claimsProvider.ifPresent(this::addClaimsProvider);
+            claimsProvider.ifPresent(provider -> replaceBuiltIn(claimsProviders, provider));
         }
         if (Bukkit.getPluginManager().isPluginEnabled("Towny")) {
             Optional<ClaimsProvider> claimsProvider = createInstance("ClaimsProvider_Towny");
-            claimsProvider.ifPresent(this::addClaimsProvider);
+            claimsProvider.ifPresent(provider -> replaceBuiltIn(claimsProviders, provider));
         }
         if (Bukkit.getPluginManager().isPluginEnabled("Villages")) {
             Optional<ClaimsProvider> claimsProvider = createInstance("ClaimsProvider_Villages");
-            claimsProvider.ifPresent(this::addClaimsProvider);
+            claimsProvider.ifPresent(provider -> replaceBuiltIn(claimsProviders, provider));
         }
     }
 

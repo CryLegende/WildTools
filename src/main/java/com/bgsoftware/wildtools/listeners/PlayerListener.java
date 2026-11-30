@@ -23,14 +23,14 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
-import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class PlayerListener implements Listener {
 
-    private final Map<UUID, LinkedList<ItemStack>> keepInventoryTools = new HashMap<>();
+    private final Map<UUID, LinkedList<ItemStack>> keepInventoryTools = new ConcurrentHashMap<>();
 
     private final WildToolsPlugin plugin;
 
@@ -59,6 +59,7 @@ public class PlayerListener implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent e) {
         ToolBreaksTracker.removePlayer(e.getPlayer());
+        BlocksListener.forgetPlayer(e.getPlayer().getUniqueId());
 
         WSelection selection = WCannonTool.getSelection(e.getPlayer());
         if (selection != null)

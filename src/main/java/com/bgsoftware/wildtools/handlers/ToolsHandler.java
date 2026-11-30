@@ -41,10 +41,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 @SuppressWarnings("unchecked")
 public class ToolsHandler implements ToolsManager {
@@ -56,8 +56,10 @@ public class ToolsHandler implements ToolsManager {
 
     private final WildToolsPlugin plugin;
 
-    private final Map<String, Tool> toolsByName = new HashMap<>();
-    private final List<Tool> tools = new ArrayList<>();
+    // Read by every region thread while a reload (async) or another plugin changes them: a map that can be read
+    // during writes, and a list replaced whole (each change publishes a new sorted copy).
+    private final Map<String, Tool> toolsByName = new ConcurrentHashMap<>();
+    private volatile List<Tool> tools = Collections.emptyList();
 
     private volatile boolean quickToolCheck = true;
     private volatile Set<Material> toolMaterials = null;
@@ -199,11 +201,11 @@ public class ToolsHandler implements ToolsManager {
 
     @Override
     public List<Tool> getTools(){
-        return Collections.unmodifiableList(tools);
+        return tools;
     }
 
-    public void clearTools(){
-        tools.clear();
+    public synchronized void clearTools(){
+        tools = Collections.emptyList();
         refreshToolMaterials();
     }
 
@@ -219,6 +221,13 @@ public class ToolsHandler implements ToolsManager {
 
     @Override
     public <T extends Tool> T registerTool(Material type, String name, Class<T> toolClass, Object arg) {
+        T tool = createTool(type, name, toolClass, arg);
+        addTool(tool);
+        return tool;
+    }
+
+    /** A new tool that no one can use until addTool: the config sets its options first (multiplier, uses...). */
+    public <T extends Tool> T createTool(Material type, String name, Class<T> toolClass, Object arg) {
         Tool tool;
         if(toolClass.isAssignableFrom(BuilderTool.class)){
             tool = new WBuilderTool(type, name, (int) arg);
@@ -248,16 +257,23 @@ public class ToolsHandler implements ToolsManager {
             tool = new WSortTool(type, name);
         }else throw new IllegalArgumentException("Couldn't find tool class " + toolClass.getName());
 
-        if(toolsByName.containsKey(tool.getName().toLowerCase()))
-            tools.remove(toolsByName.get(tool.getName().toLowerCase()));
-
-        tools.add(tool);
-        toolsByName.put(tool.getName().toLowerCase(), tool);
-
-        tools.sort(toolComparator);
-        refreshToolMaterials();
-
         return toolClass.cast(tool);
+    }
+
+    /** Makes a tool usable, in place of the tool with the same name. */
+    public synchronized void addTool(Tool tool) {
+        String key = tool.getName().toLowerCase();
+        Tool previous = toolsByName.get(key);
+
+        List<Tool> newTools = new ArrayList<>(tools);
+        if(previous != null)
+            newTools.remove(previous);
+        newTools.add(tool);
+        newTools.sort(toolComparator);
+
+        tools = Collections.unmodifiableList(newTools);
+        toolsByName.put(key, tool);
+        refreshToolMaterials();
     }
 
     @Override

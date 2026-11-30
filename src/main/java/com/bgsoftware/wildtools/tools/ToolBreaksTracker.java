@@ -1,30 +1,34 @@
 package com.bgsoftware.wildtools.tools;
 
-import com.bgsoftware.wildtools.WildToolsPlugin;
 import org.bukkit.entity.Player;
-import org.bukkit.metadata.FixedMetadataValue;
 
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Players whose tool is breaking or clicking blocks right now: the events the tool fires itself are not handled
+ * again. A concurrent set instead of player metadata, whose store takes one lock for the whole server on every
+ * block break and click of every player.
+ */
 public class ToolBreaksTracker {
 
-    private static final WildToolsPlugin plugin = WildToolsPlugin.getPlugin();
-
-    private static final String TOOL_BREAK_IDENTIFIER = "WildTools-ToolBreak";
-    private static final FixedMetadataValue TOOL_BREAK_VALUE = new FixedMetadataValue(plugin, true);
+    private static final Set<UUID> trackedPlayers = ConcurrentHashMap.newKeySet();
 
     private ToolBreaksTracker() {
 
     }
 
     public static void trackPlayer(Player player) {
-        player.setMetadata(TOOL_BREAK_IDENTIFIER, TOOL_BREAK_VALUE);
+        trackedPlayers.add(player.getUniqueId());
     }
 
     public static boolean containsPlayer(Player player) {
-        return player.hasMetadata(TOOL_BREAK_IDENTIFIER);
+        return !trackedPlayers.isEmpty() && trackedPlayers.contains(player.getUniqueId());
     }
 
     public static void removePlayer(Player player) {
-        player.removeMetadata(TOOL_BREAK_IDENTIFIER, plugin);
+        trackedPlayers.remove(player.getUniqueId());
     }
 
 }

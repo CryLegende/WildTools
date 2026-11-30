@@ -18,19 +18,23 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 public class BlocksListener implements Listener {
 
-    private static final Map<UUID, Material> lastClickedType = new HashMap<>();
+    private static final Map<UUID, Material> lastClickedType = new ConcurrentHashMap<>();
 
     private final WildToolsPlugin plugin;
 
     public BlocksListener(WildToolsPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    public static void forgetPlayer(UUID uuid) {
+        lastClickedType.remove(uuid);
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

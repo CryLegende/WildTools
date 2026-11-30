@@ -122,7 +122,7 @@ public class DataHandler {
                         continue;
                     }
 
-                    tool = plugin.getToolsManager().registerTool(type, name, BuilderTool.class, cfg.getInt("tools." + name + ".length"));
+                    tool = plugin.getToolsManager().createTool(type, name, BuilderTool.class, cfg.getInt("tools." + name + ".length"));
                     break;
                 case "CANNON":
                     if (!cfg.contains("tools." + name + ".tnt-amount")) {
@@ -130,7 +130,7 @@ public class DataHandler {
                         continue;
                     }
 
-                    tool = plugin.getToolsManager().registerTool(type, name, CannonTool.class, cfg.getInt("tools." + name + ".tnt-amount"));
+                    tool = plugin.getToolsManager().createTool(type, name, CannonTool.class, cfg.getInt("tools." + name + ".tnt-amount"));
                     break;
                 case "CRAFTING":
                     if (!cfg.contains("tools." + name + ".craftings")) {
@@ -138,10 +138,10 @@ public class DataHandler {
                         continue;
                     }
 
-                    tool = plugin.getToolsManager().registerTool(type, name, CraftingTool.class, cfg.getStringList("tools." + name + ".craftings"));
+                    tool = plugin.getToolsManager().createTool(type, name, CraftingTool.class, cfg.getStringList("tools." + name + ".craftings"));
                     break;
                 case "CROWBAR":
-                    tool = plugin.getToolsManager().registerTool(type, name, CrowbarTool.class, cfg.getStringList("tools." + name + ".commands-on-use"));
+                    tool = plugin.getToolsManager().createTool(type, name, CrowbarTool.class, cfg.getStringList("tools." + name + ".commands-on-use"));
                     break;
                 case "CUBOID":
                     if (!cfg.contains("tools." + name + ".break-level")) {
@@ -149,7 +149,7 @@ public class DataHandler {
                         continue;
                     }
 
-                    tool = plugin.getToolsManager().registerTool(type, name, CuboidTool.class, cfg.getInt("tools." + name + ".break-level"));
+                    tool = plugin.getToolsManager().createTool(type, name, CuboidTool.class, cfg.getInt("tools." + name + ".break-level"));
                     break;
                 case "DRAIN":
                     if (!cfg.contains("tools." + name + ".radius")) {
@@ -157,7 +157,7 @@ public class DataHandler {
                         continue;
                     }
 
-                    tool = plugin.getToolsManager().registerTool(type, name, DrainTool.class, cfg.getInt("tools." + name + ".radius"));
+                    tool = plugin.getToolsManager().createTool(type, name, DrainTool.class, cfg.getInt("tools." + name + ".radius"));
                     break;
                 case "HARVESTER":
                     if (!cfg.contains("tools." + name + ".radius")) {
@@ -165,7 +165,7 @@ public class DataHandler {
                         continue;
                     }
 
-                    tool = plugin.getToolsManager().registerTool(type, name, HarvesterTool.class, cfg.getInt("tools." + name + ".radius"));
+                    tool = plugin.getToolsManager().createTool(type, name, HarvesterTool.class, cfg.getInt("tools." + name + ".radius"));
 
                     ((HarvesterTool) tool).setActivationAction(cfg.getString("tools." + name + ".active-action", "RIGHT_CLICK"));
                     ((HarvesterTool) tool).setFarmlandRadius(cfg.getInt("tools." + name + ".farmland-radius", 0));
@@ -177,22 +177,22 @@ public class DataHandler {
                         continue;
                     }
 
-                    tool = plugin.getToolsManager().registerTool(type, name, IceTool.class, cfg.getInt("tools." + name + ".radius"));
+                    tool = plugin.getToolsManager().createTool(type, name, IceTool.class, cfg.getInt("tools." + name + ".radius"));
                     break;
                 case "LIGHTNING":
-                    tool = plugin.getToolsManager().registerTool(type, name, LightningTool.class, null);
+                    tool = plugin.getToolsManager().createTool(type, name, LightningTool.class, null);
                     break;
                 case "MAGNET":
-                    tool = plugin.getToolsManager().registerTool(type, name, MagnetTool.class, cfg.getInt("tools." + name + ".radius"));
+                    tool = plugin.getToolsManager().createTool(type, name, MagnetTool.class, cfg.getInt("tools." + name + ".radius"));
                     break;
                 case "PILLAR":
-                    tool = plugin.getToolsManager().registerTool(type, name, PillarTool.class, null);
+                    tool = plugin.getToolsManager().createTool(type, name, PillarTool.class, null);
                     break;
                 case "SELL":
-                    tool = plugin.getToolsManager().registerTool(type, name, SellTool.class, null);
+                    tool = plugin.getToolsManager().createTool(type, name, SellTool.class, null);
                     break;
                 case "SORT":
-                    tool = plugin.getToolsManager().registerTool(type, name, SortTool.class, null);
+                    tool = plugin.getToolsManager().createTool(type, name, SortTool.class, null);
                     break;
                 default:
                     continue;
@@ -336,6 +336,9 @@ public class DataHandler {
 
             if (cfg.contains("tools." + name + ".notified-plugins"))
                 tool.setNotifiedPlugins(cfg.getStringList("tools." + name + ".notified-plugins"));
+
+            // Usable only now that all its options are set: a sale during a reload never sees a half-set tool.
+            plugin.getToolsManager().addTool(tool);
 
             toolsAmount++;
         }

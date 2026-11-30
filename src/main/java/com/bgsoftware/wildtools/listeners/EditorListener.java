@@ -24,21 +24,21 @@ import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @SuppressWarnings({"unused", "all"})
 public class EditorListener implements Listener {
 
     private WildToolsPlugin plugin;
 
-    private Set<UUID> noResetClose = new HashSet<>();
-    private Map<UUID, String> toolTypes = new HashMap<>();
-    private Map<UUID, String> toolValues = new HashMap<>();
+    // Also read by the async chat thread.
+    private Set<UUID> noResetClose = ConcurrentHashMap.newKeySet();
+    private Map<UUID, String> toolTypes = new ConcurrentHashMap<>();
+    private Map<UUID, String> toolValues = new ConcurrentHashMap<>();
 
     private String[] integerValues = new String[] {"length", "break-level", "radius", "farmland-radius", "tnt-amount",
             "cooldown", "uses", "anvil-combine-exp", "anvil-combine-limit"};
@@ -57,7 +57,7 @@ public class EditorListener implements Listener {
      * by shift clicking and closing the inventory in the same time.
      */
 
-    private Map<UUID, ItemStack> latestClickedItem = new HashMap<>();
+    private Map<UUID, ItemStack> latestClickedItem = new ConcurrentHashMap<>();
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onInventoryClickMonitor(InventoryClickEvent e){
