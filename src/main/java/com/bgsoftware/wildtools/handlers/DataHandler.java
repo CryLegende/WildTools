@@ -79,6 +79,7 @@ public class DataHandler {
             plugin.getEvents().loadNotifiedPlugins(cfg.getStringList("events-manipulations.other-plugins"));
         }, 20L);
 
+        SellWandLogger.setGroupItems(cfg.getBoolean("logs-group-items", true));
         SellWandLogger.setLogsFile(cfg.getString("logs-file", "logs.txt"));
 
         Map<String, Double> prices = new HashMap<>();

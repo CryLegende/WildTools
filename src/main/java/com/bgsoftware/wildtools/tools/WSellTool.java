@@ -18,6 +18,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 
+import java.util.EnumMap;
 import java.util.Map;
 
 public class WSellTool extends WTool implements SellTool {
@@ -75,19 +76,40 @@ public class WSellTool extends WTool implements SellTool {
         if (!toSell.isEmpty())
             reduceDurablility(e.getPlayer(), 1, e.getItem());
 
-        Block soldContainer = e.getClickedBlock();
-
-        for (SoldItem soldItem : toSell.values()) {
-            SellWandLogger.log(e.getPlayer().getName() + " sold x" + soldItem.getItem().getAmount() + " " +
-                    soldItem.getItem().getType() + " from " + soldContainer.getWorld().getName() + "," +
-                    soldContainer.getX() + "," + soldContainer.getY() + "," + soldContainer.getZ() + " for $" +
-                    soldItem.getPrice() + " (Multiplier: " + multiplier + ")");
-        }
+        if (SellWandLogger.isEnabled())
+            logSale(e.getPlayer().getName(), e.getClickedBlock(), toSell, multiplier);
 
         if (!message.isEmpty())
             e.getPlayer().sendMessage(message);
 
         return true;
+    }
+
+    private static void logSale(String playerName, Block soldContainer, Map<Integer, SoldItem> soldItems, double multiplier) {
+        String from = " from " + soldContainer.getWorld().getName() + "," + soldContainer.getX() + "," +
+                soldContainer.getY() + "," + soldContainer.getZ() + " for $";
+        String end = " (Multiplier: " + multiplier + ")";
+
+        if (!SellWandLogger.isGroupItems()) {
+            for (SoldItem soldItem : soldItems.values()) {
+                SellWandLogger.log(playerName + " sold x" + soldItem.getItem().getAmount() + " " +
+                        soldItem.getItem().getType() + from + soldItem.getPrice() + end);
+            }
+            return;
+        }
+
+        // One line per item type: a big chest gives thousands of stacks of the same few items.
+        Map<Material, double[]> totals = new EnumMap<>(Material.class);
+        for (SoldItem soldItem : soldItems.values()) {
+            double[] total = totals.computeIfAbsent(soldItem.getItem().getType(), type -> new double[2]);
+            total[0] += soldItem.getItem().getAmount();
+            total[1] += soldItem.getPrice();
+        }
+
+        for (Map.Entry<Material, double[]> entry : totals.entrySet()) {
+            SellWandLogger.log(playerName + " sold x" + (long) entry.getValue()[0] + " " + entry.getKey() + from +
+                    String.format(java.util.Locale.ROOT, "%.2f", entry.getValue()[1]) + end);
+        }
     }
 
 }

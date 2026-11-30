@@ -28,6 +28,10 @@ prices-plugin: 'ShopGUIPlus'
 # You may disable it by setting the path to be empty.
 logs-file: 'logs.txt'
 
+# true: one line per item type for each sale, with the amounts and prices added up.
+# false: one line per sold stack (a big chest gives thousands of lines for one sale).
+logs-group-items: true
+
 # A list of prices. Use "TYPE" and "TYPE:DATA" formats.
 prices-list:
 - 'STONE:5' #Each stone will cost $5
