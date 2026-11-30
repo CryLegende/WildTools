@@ -62,7 +62,9 @@ public class ToolsHandler implements ToolsManager {
     private volatile List<Tool> tools = Collections.emptyList();
 
     private volatile boolean quickToolCheck = true;
-    private volatile Set<Material> toolMaterials = null;
+    // Built under the lock from every tool known by name (a reload empties the tool list first but keeps the names,
+    // so tools keep working while it runs and after a reload that fails), then only read.
+    private volatile Set<Material> toolMaterials = Collections.emptySet();
 
     public ToolsHandler(WildToolsPlugin plugin){
         this.plugin = plugin;
@@ -156,7 +158,7 @@ public class ToolsHandler implements ToolsManager {
 
         Material type = itemStack.getType();
 
-        return type != Material.AIR && (!quickToolCheck || getToolMaterials().contains(type));
+        return type != Material.AIR && (!quickToolCheck || toolMaterials.contains(type));
     }
 
     public void setQuickToolCheck(boolean quickToolCheck){
@@ -164,30 +166,23 @@ public class ToolsHandler implements ToolsManager {
     }
 
     /** To call once the tools are loaded or changed. */
-    public void refreshToolMaterials(){
-        toolMaterials = null;
+    public synchronized void refreshToolMaterials(){
+        Set<Material> materials = EnumSet.noneOf(Material.class);
+        for(Tool tool : toolsByName.values())
+            materials.addAll(toolShapes(tool.getItemStack().getType(), tool.isOmni()));
+        toolMaterials = materials;
     }
 
-    private Set<Material> getToolMaterials(){
-        Set<Material> materials = toolMaterials;
-
-        if(materials == null){
-            materials = EnumSet.noneOf(Material.class);
-            for(Tool tool : tools)
-                materials.addAll(toolShapes(tool.getItemStack().getType()));
-            toolMaterials = materials;
-        }
-
-        return materials;
-    }
-
-    /** The material and, for a pickaxe, axe or shovel, the other shapes of the same tier (omni-tools change shape). */
-    private static Set<Material> toolShapes(Material type){
+    /**
+     * The material and, for an omni-tool or a pickaxe, axe or shovel, the other shapes of the same tier
+     * (an omni-tool becomes the pickaxe, axe or shovel of its tier).
+     */
+    private static Set<Material> toolShapes(Material type, boolean omni){
         Set<Material> shapes = EnumSet.of(type);
         String name = type.name();
         int split = name.indexOf('_');
 
-        if(split > 0 && (name.endsWith("_PICKAXE") || name.endsWith("_AXE") || name.endsWith("_SHOVEL") || name.endsWith("_SPADE"))){
+        if(split > 0 && (omni || name.endsWith("_PICKAXE") || name.endsWith("_AXE") || name.endsWith("_SHOVEL") || name.endsWith("_SPADE"))){
             String tier = name.substring(0, split);
             for(String shape : new String[] {"_PICKAXE", "_AXE", "_SHOVEL", "_SPADE"}){
                 Material other = Material.getMaterial(tier + shape);
@@ -206,7 +201,6 @@ public class ToolsHandler implements ToolsManager {
 
     public synchronized void clearTools(){
         tools = Collections.emptyList();
-        refreshToolMaterials();
     }
 
     @Override
