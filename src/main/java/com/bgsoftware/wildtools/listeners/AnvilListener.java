@@ -66,7 +66,12 @@ public class AnvilListener implements Listener {
             return;
         }
 
-        renameTexts.put(inventory, plugin.getNMSAdapter().getRenameText(e.getView()));
+        // No rename text until the client sends one: a concurrent map can't hold null.
+        String renameText = plugin.getNMSAdapter().getRenameText(e.getView());
+        if(renameText == null)
+            renameTexts.remove(inventory);
+        else
+            renameTexts.put(inventory, renameText);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
