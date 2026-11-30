@@ -79,6 +79,7 @@ public class DataHandler {
             plugin.getEvents().loadNotifiedPlugins(cfg.getStringList("events-manipulations.other-plugins"));
         }, 20L);
 
+        plugin.getToolsManager().setQuickToolCheck(cfg.getBoolean("quick-tool-check", true));
         SellWandLogger.setGroupItems(cfg.getBoolean("logs-group-items", true));
         SellWandLogger.setLogsFile(cfg.getString("logs-file", "logs.txt"));
 
@@ -338,6 +339,8 @@ public class DataHandler {
 
             toolsAmount++;
         }
+
+        plugin.getToolsManager().refreshToolMaterials();
 
         WildToolsPlugin.log(" - Found " + toolsAmount + " tools in config.yml.");
         WildToolsPlugin.log("Loading configuration done (Took " + (System.currentTimeMillis() - startTime) + "ms)");

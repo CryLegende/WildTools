@@ -40,9 +40,11 @@ import com.bgsoftware.wildtools.tools.WDrainTool;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @SuppressWarnings("unchecked")
 public class ToolsHandler implements ToolsManager {
@@ -56,6 +58,9 @@ public class ToolsHandler implements ToolsManager {
 
     private final Map<String, Tool> toolsByName = new HashMap<>();
     private final List<Tool> tools = new ArrayList<>();
+
+    private volatile boolean quickToolCheck = true;
+    private volatile Set<Material> toolMaterials = null;
 
     public ToolsHandler(WildToolsPlugin plugin){
         this.plugin = plugin;
@@ -123,14 +128,10 @@ public class ToolsHandler implements ToolsManager {
 
     @Override
     public Tool getTool(ItemStack itemStack){
-        if(itemStack == null)
+        if(!couldBeTool(itemStack))
             return null;
 
-        ToolItemStack toolItemStack = ToolItemStack.of(itemStack);
-
-        String toolName = toolItemStack.getToolType();
-
-        Tool toolByName = getTool(toolName);
+        Tool toolByName = getTool(ToolItemStack.of(itemStack).getToolType());
 
         if(toolByName != null)
             return toolByName;
@@ -142,6 +143,60 @@ public class ToolsHandler implements ToolsManager {
         return null;
     }
 
+    /**
+     * false when the item can't be a tool, without reading its data: only an item whose material is the material
+     * of a tool (or another shape of a pickaxe, axe or shovel tool, for omni-tools) can be one.
+     * Listeners call it first, so players who don't hold a tool cost almost nothing.
+     */
+    public boolean couldBeTool(ItemStack itemStack){
+        if(itemStack == null)
+            return false;
+
+        Material type = itemStack.getType();
+
+        return type != Material.AIR && (!quickToolCheck || getToolMaterials().contains(type));
+    }
+
+    public void setQuickToolCheck(boolean quickToolCheck){
+        this.quickToolCheck = quickToolCheck;
+    }
+
+    /** To call once the tools are loaded or changed. */
+    public void refreshToolMaterials(){
+        toolMaterials = null;
+    }
+
+    private Set<Material> getToolMaterials(){
+        Set<Material> materials = toolMaterials;
+
+        if(materials == null){
+            materials = EnumSet.noneOf(Material.class);
+            for(Tool tool : tools)
+                materials.addAll(toolShapes(tool.getItemStack().getType()));
+            toolMaterials = materials;
+        }
+
+        return materials;
+    }
+
+    /** The material and, for a pickaxe, axe or shovel, the other shapes of the same tier (omni-tools change shape). */
+    private static Set<Material> toolShapes(Material type){
+        Set<Material> shapes = EnumSet.of(type);
+        String name = type.name();
+        int split = name.indexOf('_');
+
+        if(split > 0 && (name.endsWith("_PICKAXE") || name.endsWith("_AXE") || name.endsWith("_SHOVEL") || name.endsWith("_SPADE"))){
+            String tier = name.substring(0, split);
+            for(String shape : new String[] {"_PICKAXE", "_AXE", "_SHOVEL", "_SPADE"}){
+                Material other = Material.getMaterial(tier + shape);
+                if(other != null)
+                    shapes.add(other);
+            }
+        }
+
+        return shapes;
+    }
+
     @Override
     public List<Tool> getTools(){
         return Collections.unmodifiableList(tools);
@@ -149,6 +204,7 @@ public class ToolsHandler implements ToolsManager {
 
     public void clearTools(){
         tools.clear();
+        refreshToolMaterials();
     }
 
     @Override
@@ -199,6 +255,7 @@ public class ToolsHandler implements ToolsManager {
         toolsByName.put(tool.getName().toLowerCase(), tool);
 
         tools.sort(toolComparator);
+        refreshToolMaterials();
 
         return toolClass.cast(tool);
     }
@@ -221,11 +278,11 @@ public class ToolsHandler implements ToolsManager {
     }
 
     private <T extends Tool> T getTool(ItemStack itemStack, ToolMode mode, Class<T> clazz){
-        for(Tool tool : tools)
-            if (tool.getToolMode() == mode && tool.isSimilar(itemStack))
-                return clazz.cast(tool);
+        // Read the item's tag once instead of comparing it with every tool: SHTweaks asks for the sell tool
+        // of the held item on every right click on a block.
+        Tool tool = getTool(itemStack);
 
-        return null;
+        return tool != null && tool.getToolMode() == mode && clazz.isInstance(tool) ? clazz.cast(tool) : null;
     }
 
 }

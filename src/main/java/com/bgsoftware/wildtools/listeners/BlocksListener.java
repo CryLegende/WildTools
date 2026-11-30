@@ -16,6 +16,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +35,12 @@ public class BlocksListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent e) {
+        ItemStack inHand = plugin.getNMSAdapter().getItemInHand(e.getPlayer());
+
+        // Most block breaks are made without a tool: nothing else to read.
+        if (!plugin.getToolsManager().couldBeTool(inHand))
+            return;
+
         //One of the blocks that were broken by a tool
         if (ToolBreaksTracker.containsPlayer(e.getPlayer()))
             return;
@@ -41,7 +48,7 @@ public class BlocksListener implements Listener {
         if (!e.getPlayer().hasPermission("wildtools.use"))
             return;
 
-        ToolItemStack toolItemStack = ToolItemStack.of(plugin.getNMSAdapter().getItemInHand(e.getPlayer()));
+        ToolItemStack toolItemStack = ToolItemStack.of(inHand);
         Tool tool = toolItemStack.getTool();
 
         if (tool == null)
@@ -87,7 +94,7 @@ public class BlocksListener implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void onBlockInteract(PlayerInteractEvent e) {
         //One of the blocks that were broken by a tool
-        if (e.getItem() == null || ToolBreaksTracker.containsPlayer(e.getPlayer()))
+        if (!plugin.getToolsManager().couldBeTool(e.getItem()) || ToolBreaksTracker.containsPlayer(e.getPlayer()))
             return;
 
         if (!e.getPlayer().hasPermission("wildtools.use"))
@@ -155,6 +162,9 @@ public class BlocksListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onItemDamage(PlayerItemDamageEvent e) {
+        if (!plugin.getToolsManager().couldBeTool(e.getItem()))
+            return;
+
         ToolItemStack toolItemStack = ToolItemStack.of(e.getItem());
         Tool tool = toolItemStack.getTool();
 
@@ -171,6 +181,11 @@ public class BlocksListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onEntityInteract(PlayerInteractAtEntityEvent e) {
+        ItemStack inHand = plugin.getNMSAdapter().getItemInHand(e.getPlayer(), e);
+
+        if (!plugin.getToolsManager().couldBeTool(inHand))
+            return;
+
         //One of the blocks that were broken by a tool
         if (ToolBreaksTracker.containsPlayer(e.getPlayer()))
             return;
@@ -178,7 +193,7 @@ public class BlocksListener implements Listener {
         if (!e.getPlayer().hasPermission("wildtools.use"))
             return;
 
-        ToolItemStack toolItemStack = ToolItemStack.of(plugin.getNMSAdapter().getItemInHand(e.getPlayer(), e));
+        ToolItemStack toolItemStack = ToolItemStack.of(inHand);
         Tool tool = toolItemStack.getTool();
 
         if (tool == null)
@@ -226,12 +241,17 @@ public class BlocksListener implements Listener {
         if (e.getAction() != Action.LEFT_CLICK_BLOCK)
             return;
 
+        ItemStack inHand = plugin.getNMSAdapter().getItemInHand(e.getPlayer(), e);
+
+        if (!plugin.getToolsManager().couldBeTool(inHand))
+            return;
+
         Material blockType = e.getClickedBlock().getType();
 
         if (lastClickedType.get(e.getPlayer().getUniqueId()) == blockType)
             return;
 
-        ToolItemStack toolItemStack = ToolItemStack.of(plugin.getNMSAdapter().getItemInHand(e.getPlayer(), e));
+        ToolItemStack toolItemStack = ToolItemStack.of(inHand);
         Tool tool = toolItemStack.getTool();
 
         if (tool == null || !tool.isOmni())

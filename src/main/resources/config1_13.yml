@@ -37,6 +37,11 @@ prices-list:
 - 'STONE:5' #Each stone will cost $5
 - 'LOG:0:5' #Only oak logs will cost $5
 
+# true: only an item whose material is the material of a tool (an omni-tool's other shapes included) is
+# checked for the tool data. Block breaks, clicks and item damage of players without a tool then cost
+# almost nothing. Set it to false if you changed the material of a tool while players still have the old ones.
+quick-tool-check: true
+
 # Here you can configure which plugins will be called, etc.
 # Optimizing the lists will result better performance!
 events-manipulations:
