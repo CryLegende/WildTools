@@ -5,6 +5,7 @@ import com.bgsoftware.wildtools.api.objects.ToolMode;
 import com.bgsoftware.wildtools.handlers.EditorHandler;
 import com.bgsoftware.wildtools.scheduler.Scheduler;
 import org.bukkit.ChatColor;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -17,6 +18,9 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -383,9 +387,34 @@ public class EditorListener implements Listener {
         toolValues.remove(e.getPlayer().getUniqueId());
     }
 
+    /** Inventory#getLocation(), missing from the oldest APIs (null then). */
+    private static final MethodHandle GET_LOCATION = findGetLocation();
+
     private static boolean isEditorMenu(InventoryView inventoryView) {
         Inventory topInventory = inventoryView.getTopInventory();
-        return topInventory != null && topInventory.getHolder() instanceof EditorHandler.EditorMenu;
+        // getHolder() of a chest, barrel or furnace copies the block and its items: editor menus have no location,
+        // so the inventories of blocks are skipped before asking for the holder (every click of every player).
+        return topInventory != null && !hasLocation(topInventory) &&
+                topInventory.getHolder() instanceof EditorHandler.EditorMenu;
+    }
+
+    private static boolean hasLocation(Inventory inventory) {
+        if (GET_LOCATION == null)
+            return false;
+
+        try {
+            return GET_LOCATION.invoke(inventory) != null;
+        } catch (Throwable error) {
+            return false;
+        }
+    }
+
+    private static MethodHandle findGetLocation() {
+        try {
+            return MethodHandles.publicLookup().findVirtual(Inventory.class, "getLocation", MethodType.methodType(Location.class));
+        } catch (ReflectiveOperationException error) {
+            return null;
+        }
     }
 
 }
